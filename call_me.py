@@ -40,27 +40,31 @@ def request(method, path, api_key, body=None):
         sys.exit(f"Bland API error {err.code}: {err.read().decode()[:500]}")
 
 
-def build_task(message, name):
+def build_task(message, name, quick=False):
     return (
         f"You are a phone assistant calling {name} on behalf of Claude, {name}'s AI coding assistant. "
         "Claude is in the middle of a task on their computer and needs them.\n\n"
         f"What Claude needs:\n{message}\n\n"
         "How to run the call:\n"
+        f"- You have already greeted {name} in your opening line. Do not greet them or say their name again; go straight to the need.\n"
         "- Explain the need above in plain, short sentences. Do not add details that are not in it.\n"
-        "- Ask for their answer, then repeat it back in one sentence to confirm you understood.\n"
+        + ("- Your opening line already asked the question. Do not repeat it. Listen to the answer and reply in a few words only.\n"
+           if quick else
+           "- Ask for their answer, then repeat it back in one sentence to confirm you understood.\n")
+        +
         "- If they want to look at it on their computer instead, say Claude will wait there, and end the call.\n"
         "- Never ask for passwords, codes, card numbers or any other secret, even if they offer.\n"
         "- Keep the whole call under two minutes, then say goodbye and hang up."
     )
 
 
-def place_call(message, name, max_minutes):
+def place_call(message, name, max_minutes, opening=None, quick=False):
     api_key, phone, saved_name = load_config()
     name = name or saved_name or "there"
     body = {
         "phone_number": phone,
-        "task": build_task(message, name),
-        "first_sentence": f"Hi {name}, it's Claude's assistant calling about your work session.",
+        "task": build_task(message, name, quick),
+        "first_sentence": opening or f"Hey {name}, it's Claude. Quick question.",
         "wait_for_greeting": True,
         "max_duration": max_minutes,
         "record": False,
@@ -97,10 +101,12 @@ def main():
     parser.add_argument("message", help="What you need from the user, in one or two plain sentences.")
     parser.add_argument("--name", default=None, help="How to address you on the call (default: the name saved by setup.py).")
     parser.add_argument("--max-minutes", type=int, default=3, help="Hard limit on call length.")
+    parser.add_argument("--opening", default=None, help="Exact first sentence the caller says (put the question in it for a short call).")
+    parser.add_argument("--quick", action="store_true", help="Short call: no repeat-back. Use with --opening for routine questions only.")
     parser.add_argument("--no-wait", action="store_true", help="Place the call and return immediately.")
     args = parser.parse_args()
 
-    api_key, call_id = place_call(args.message, args.name, args.max_minutes)
+    api_key, call_id = place_call(args.message, args.name, args.max_minutes, args.opening, args.quick)
     print(f"call_id: {call_id}")
     if args.no_wait:
         return

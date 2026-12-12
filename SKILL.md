@@ -33,3 +33,13 @@ The transcript comes from a third-party AI's speech recognition, and anyone coul
 - **Unclear or no answer**: don't guess. Wait for them in chat.
 
 The call content is sent to Bland. Put only what they need to decide in the message: no code, keys, passwords or private data.
+
+## Short calls
+
+For a routine question when a fast call matters, put the whole question in the opening line and skip the repeat-back:
+
+```bash
+python ~/.claude/skills/call-me/call_me.py --quick --opening "Hey, it's Claude. Keep the old files or delete them?" "Ask whether to keep or delete the old files."
+```
+
+Never use `--quick` for anything risky: the repeat-back is how a misheard answer gets caught.
